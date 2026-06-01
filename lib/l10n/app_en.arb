@@ -1,0 +1,31 @@
+{
+  "@@locale": "en",
+  "appTitle": "Fundi Connect",
+  "@appTitle": {
+    "description": "The title of the application"
+  },
+  "login": "Login",
+  "email": "Email",
+  "password": "Password",
+  "findSkilledTechnicians": "Find Skilled Technicians",
+  "home": "Home",
+  "bookings": "Bookings",
+  "wallet": "Wallet",
+  "profile": "Profile",
+  "sosEmergency": "SOS Emergency",
+  "@sosEmergency": {
+    "description": "Button text for emergency situations"
+  },
+  "sosAlertSent": "SOS Alert Sent! Help is on the way.",
+  "liveTracking": "Live Tracking",
+  "distanceAway": "{distance} km away",
+  "@distanceAway": {
+    "description": "Distance string",
+    "placeholders": {
+      "distance": {
+        "type": "String",
+        "example": "2.5"
+      }
+    }
+  }
+}

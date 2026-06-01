@@ -1,0 +1,43 @@
+Analyzing fundi_connect...                                      
+
+   info • The private field _pendingTechnicians could be 'final' • lib/screens/admin/pending_technicians_screen.dart:12:30 • prefer_final_fields
+   info • The private field _certificates could be 'final' • lib/screens/auth/register_screen.dart:32:30 • prefer_final_fields
+   info • Use 'const' with the constructor to improve performance • lib/screens/auth/register_screen.dart:330:29 • prefer_const_constructors
+   info • Use 'const' with the constructor to improve performance • lib/screens/auth/register_screen.dart:330:72 • prefer_const_constructors
+  error • The getter 'profession' isn't defined for the type 'Technician' • lib/screens/customer/booking_screen.dart:71:41 • undefined_getter
+  error • The getter 'name' isn't defined for the type 'Technician' • lib/screens/customer/booking_screen.dart:104:49 • undefined_getter
+  error • The getter 'profession' isn't defined for the type 'Technician' • lib/screens/customer/booking_screen.dart:105:52 • undefined_getter
+  error • The getter 'name' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:23:39 • undefined_getter
+  error • The getter 'name' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:107:39 • undefined_getter
+  error • The getter 'category' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:123:41 • undefined_getter
+  error • The getter 'reviewCount' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:154:46 • undefined_getter
+  error • The getter 'phone' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:175:72 • undefined_getter
+  error • The getter 'email' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:207:71 • undefined_getter
+  error • The getter 'bio' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:329:29 • undefined_getter
+  error • The getter 'specialties' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:364:39 • undefined_getter
+  error • The getter 'reviews' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:398:27 • undefined_getter
+  error • The getter 'reviewCount' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:467:41 • undefined_getter
+  error • The getter 'reviews' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:485:40 • undefined_getter
+  error • The getter 'reviews' isn't defined for the type 'Technician' • lib/screens/customer/technician_details.dart:487:46 • undefined_getter
+  error • Undefined class 'Review' • lib/screens/customer/technician_details.dart:495:27 • undefined_class
+  error • The getter 'name' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:23:39 • undefined_getter
+  error • The getter 'name' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:107:39 • undefined_getter
+  error • The getter 'category' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:123:41 • undefined_getter
+  error • The getter 'reviewCount' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:154:46 • undefined_getter
+  error • The getter 'phone' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:175:72 • undefined_getter
+  error • The getter 'email' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:207:71 • undefined_getter
+  error • The getter 'bio' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:329:29 • undefined_getter
+  error • The getter 'specialties' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:364:39 • undefined_getter
+  error • The getter 'reviews' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:398:27 • undefined_getter
+  error • The getter 'reviewCount' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:467:41 • undefined_getter
+  error • The getter 'reviews' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:485:40 • undefined_getter
+  error • The getter 'reviews' isn't defined for the type 'Technician' • lib/screens/customer/technicians_details.dart:487:46 • undefined_getter
+  error • Undefined class 'Review' • lib/screens/customer/technicians_details.dart:495:27 • undefined_class
+warning • Unused import: '../services/firebase_service.dart' • lib/services/auth_service.dart:2:8 • unused_import
+  error • The getter 'name' isn't defined for the type 'Technician' • lib/widgets/technician_card.dart:37:32 • undefined_getter
+  error • The getter 'name' isn't defined for the type 'Technician' • lib/widgets/technician_card.dart:37:61 • undefined_getter
+  error • The getter 'name' isn't defined for the type 'Technician' • lib/widgets/technician_card.dart:55:40 • undefined_getter
+  error • The getter 'profession' isn't defined for the type 'Technician' • lib/widgets/technician_card.dart:73:34 • undefined_getter
+  error • The getter 'reviewCount' isn't defined for the type 'Technician' • lib/widgets/technician_card.dart:98:42 • undefined_getter
+  error • The getter 'completedJobs' isn't defined for the type 'Technician' • lib/widgets/technician_card.dart:119:41 • undefined_getter
+

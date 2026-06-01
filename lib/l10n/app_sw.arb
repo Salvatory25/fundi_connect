@@ -1,0 +1,16 @@
+{
+  "@@locale": "sw",
+  "appTitle": "Fundi Connect",
+  "login": "Ingia",
+  "email": "Barua Pepe",
+  "password": "Nenosiri",
+  "findSkilledTechnicians": "Tafuta Mafundi Stadi",
+  "home": "Nyumbani",
+  "bookings": "Oda Zangu",
+  "wallet": "Mkoba",
+  "profile": "Profaili",
+  "sosEmergency": "Msaada wa Dharura (SOS)",
+  "sosAlertSent": "Taarifa ya SOS Imetumwa! Msaada unakuja.",
+  "liveTracking": "Ufuatiliaji Mbashara",
+  "distanceAway": "Umbali wa kilomita {distance}"
+}
