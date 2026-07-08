@@ -2,33 +2,64 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper: email-based admin check — never references resource.data
-    // so it works safely in collection-level stream queries.
+    // Helper: secure role-based admin check. Fetches user document from firestore.
     function isAdmin() {
       return request.auth != null &&
-        request.auth.token.email != null &&
-        (request.auth.token.email == 'admin@demo.com' ||
-         request.auth.token.email.matches('admin.*'));
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     // Users: any authenticated user can read; own doc or admin can write
     match /users/{userId} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null &&
-        (request.auth.uid == userId || isAdmin());
+      
+      // On creation: non-admins can only register as client/technician, with appropriate default status
+      allow create: if request.auth != null && 
+        (
+          isAdmin() || 
+          (
+            request.auth.uid == userId &&
+            request.resource.data.role in ['client', 'technician'] &&
+            request.resource.data.status == (request.resource.data.role == 'technician' ? 'pending' : 'active')
+          )
+        );
+
+      // On update: non-admins can edit their own profile, but CANNOT change their 'role' or 'status'
+      allow update: if request.auth != null &&
+        (
+          isAdmin() ||
+          (
+            request.auth.uid == userId &&
+            request.resource.data.role == resource.data.role &&
+            request.resource.data.status == resource.data.status
+          )
+        );
+        
+      allow delete: if isAdmin();
     }
 
-    // Technicians: public read; owner or admin can write
+    // Technicians: public read; owner, admin, or client (only rating field for reviews) can write
     match /technicians/{techId} {
       allow read: if true;
-      allow write: if request.auth != null &&
-        (request.auth.uid == techId || isAdmin());
+      allow create: if request.auth != null && (request.auth.uid == techId || isAdmin());
+      allow update: if request.auth != null &&
+        (
+          request.auth.uid == techId || 
+          isAdmin() || 
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating'])
+        );
+      allow delete: if isAdmin();
     }
 
-    // Bookings: admin gets full access via a separate rule (no resource.data reference)
-    //           so collection-wide stream queries always succeed for admin.
+    // Reviews: public read; authenticated client can create
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.client_id;
+      allow update, delete: if isAdmin();
+    }
+
+    // Bookings: admin gets full access, client or technician gets access to own bookings
     match /bookings/{bookingId} {
-      // Admin: full access — evaluated without touching resource.data
+      // Admin: full access
       allow read, write: if isAdmin();
       // Non-admin: must be the client or technician on the booking
       allow read, write: if request.auth != null &&
@@ -64,11 +95,19 @@ service cloud.firestore {
 
     // Transactions: admin gets full access; owner gets own transactions
     match /transactions/{id} {
-      allow read, write: if isAdmin();
-      allow read, write: if request.auth != null &&
+      allow read: if request.auth != null &&
         (request.auth.uid == resource.data.userId ||
-         request.auth.uid == resource.data.user_id);
-      allow create: if request.auth != null;
+         request.auth.uid == resource.data.user_id ||
+         isAdmin());
+      
+      // Clients can only submit 'pending' transactions of type deposit/withdrawal
+      allow create: if request.auth != null &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.type in ['deposit', 'withdrawal'];
+      
+      // Approvals and updates are admin-only
+      allow update, delete: if isAdmin();
     }
 
     // Settings: admin only

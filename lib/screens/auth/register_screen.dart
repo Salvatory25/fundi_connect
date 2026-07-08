@@ -1,13 +1,16 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import '../../utils/app_colors.dart';
 import 'login_screen.dart';
+import '../../utils/localization_helpers.dart';
+import '../customer/home_screen.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/technician_provider.dart';
 import 'package:provider/provider.dart';
 import '../../models/technician.dart';
-import '../customer/home_screen.dart';
+import '../../utils/location_data.dart';
 
 class RegisterScreen extends StatefulWidget {
   final String userType;
@@ -29,7 +32,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   // Technician specific fields
   final _locationController = TextEditingController();
-  final _cityController = TextEditingController();
+  final _districtController = TextEditingController();
   String? _selectedCategory;
   final _bioController = TextEditingController();
   
@@ -43,11 +46,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final List<String> _categories = [
     'Electrical', 'Plumbing', 'Carpentry', 'Mechanical',
     'ICT', 'Electronics', 'Solar', 'HVAC', 'Construction',
-  ];
-
-  final List<String> _regions = [
-    'Arusha', 'Dar es Salaam', 'Kilimanjaro', 'Mwanza',
-    'Tanga', 'Mbeya', 'Morogoro', 'Zanzibar',
   ];
 
   final ImagePicker _picker = ImagePicker();
@@ -78,26 +76,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _showAddCertificateDialog() {
+    final l10n = AppLocalizations.of(context);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Add Certificate'),
+        title: Text(l10n?.addCertificate ?? 'Add Certificate'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: _certificateNameController,
-              decoration: const InputDecoration(
-                labelText: 'Certificate Name',
+              decoration: InputDecoration(
+                labelText: l10n?.certificateName ?? 'Certificate Name',
                 hintText: 'e.g., Electrical License - Level 3',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: _pickCertificate,
               icon: const Icon(Icons.upload_file),
-              label: const Text('Upload Certificate Image'),
+              label: Text(l10n?.uploadCertificateImg ?? 'Upload Certificate Image'),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 45),
               ),
@@ -107,7 +106,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(l10n?.cancel ?? 'Cancel'),
           ),
           TextButton(
             onPressed: () {
@@ -119,7 +118,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 );
               }
             },
-            child: const Text('Add'),
+            child: Text(l10n?.add ?? 'Add'),
           ),
         ],
       ),
@@ -133,6 +132,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (_locationController.text.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please select your region')),
+        );
+        return;
+      }
+      if (_districtController.text.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please select your district')),
         );
         return;
       }
@@ -171,6 +176,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           userId: authProvider.userId!,
           specialization: _selectedCategory!,
           location: _locationController.text,
+          city: _districtController.text,
           experience: '1 year',
           description: _bioController.text,
           isVerified: false,
@@ -183,35 +189,45 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (success) {
         if (mounted) {
+          final isVerified = authProvider.isEmailVerified;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                widget.userType == 'Technician' 
-                    ? 'Registration successful! Wait for admin verification.' 
-                    : 'Registration successful! Welcome.',
+                isVerified
+                    ? (widget.userType == 'Technician'
+                        ? 'Registration successful! Wait for admin verification.'
+                        : 'Registration successful! Welcome.')
+                    : 'Registration successful! Please check your email to verify your account.',
               ),
               backgroundColor: Colors.green,
             ),
           );
           
-          if (widget.userType == 'Technician') {
-            // Technicians must wait for admin verification, redirect them to the customer dashboard/home screen
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => const CustomerHomeScreen()),
-            );
+          if (!isVerified) {
+            Navigator.pushReplacementNamed(context, '/verify-email');
           } else {
-            // Clients go to home
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => const CustomerHomeScreen()),
-            );
+            if (widget.userType == 'Technician') {
+              // Technicians must wait for admin verification, redirect them to the customer dashboard/home screen
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const CustomerHomeScreen()),
+              );
+            } else {
+              // Clients go to home
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const CustomerHomeScreen()),
+              );
+            }
           }
         }
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Registration failed'), backgroundColor: Colors.red),
+            SnackBar(
+              content: Text(authProvider.errorMessage ?? 'Registration failed'),
+              backgroundColor: Colors.red,
+            ),
           );
         }
       }
@@ -229,6 +245,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -252,11 +269,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(Icons.handyman, size: 40, color: AppColors.primaryBlue),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        'assets/icons/app_icon.png',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    widget.userType == 'Technician' ? 'Register as Technician' : 'Create Client Account',
+                    widget.userType == 'Technician' ? (l10n?.registerAsTechnician ?? 'Register as Technician') : (l10n?.createClientAccount ?? 'Create Client Account'),
                     style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                   const SizedBox(height: 20),
@@ -264,8 +287,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Colors.white.withOpacity(0.96),
                       borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.08),
+                          blurRadius: 30,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
                     ),
                     child: Form(
                       key: _formKey,
@@ -288,7 +319,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  widget.userType == 'Technician' ? 'Technician Account' : 'Client Account',
+                                  widget.userType == 'Technician' ? (l10n?.technicianAccount ?? 'Technician Account') : (l10n?.clientAccount ?? 'Client Account'),
                                   style: const TextStyle(fontSize: 12, color: AppColors.primaryBlue),
                                 ),
                               ],
@@ -296,17 +327,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                           const SizedBox(height: 20),
 
-                          _buildTextField(_fullNameController, 'Full Name', Icons.person_outline),
+                          _buildTextField(_fullNameController, l10n?.fullName ?? 'Full Name', Icons.person_outline),
                           const SizedBox(height: 12),
-                          _buildTextField(_phoneController, 'Phone Number', Icons.phone_outlined, keyboardType: TextInputType.phone),
+                          _buildTextField(_phoneController, l10n?.phoneNumber ?? 'Phone Number', Icons.phone_outlined, keyboardType: TextInputType.phone),
                           const SizedBox(height: 12),
-                          _buildTextField(_emailController, 'Email Address', Icons.email_outlined, keyboardType: TextInputType.emailAddress,
-                            validator: (v) => v?.isEmpty == true ? 'Enter email' : (!v!.contains('@') ? 'Invalid email' : null)),
+                          _buildTextField(_emailController, l10n?.emailAddress ?? 'Email Address', Icons.email_outlined, keyboardType: TextInputType.emailAddress,
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) {
+                                return 'Enter email';
+                              }
+                              if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(v.trim())) {
+                                return 'Please enter a valid email';
+                              }
+                              return null;
+                            }),
                           const SizedBox(height: 12),
-                          _buildPasswordField(_passwordController, 'Password', _isPasswordVisible, 
+                          _buildPasswordField(_passwordController, l10n?.password ?? 'Password', _isPasswordVisible, 
                             () => setState(() => _isPasswordVisible = !_isPasswordVisible)),
                           const SizedBox(height: 12),
-                          _buildTextField(_confirmPasswordController, 'Confirm Password', Icons.lock_outline, obscureText: !_isPasswordVisible,
+                          _buildTextField(_confirmPasswordController, l10n?.confirmPassword ?? 'Confirm Password', Icons.lock_outline, obscureText: !_isPasswordVisible,
                             validator: (v) => v != _passwordController.text ? 'Passwords do not match' : null),
                           const SizedBox(height: 12),
 
@@ -318,27 +357,46 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 color: AppColors.primaryBlue.withOpacity(0.05),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Row(
+                              child: Row(
                                 children: [
-                                  Icon(Icons.info_outline, size: 16, color: AppColors.primaryBlue),
-                                  SizedBox(width: 8),
-                                  Text('Professional Information', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                                  const Icon(Icons.info_outline, size: 16, color: AppColors.primaryBlue),
+                                  const SizedBox(width: 8),
+                                  Text(l10n?.professionalInfo ?? 'Professional Information', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),
                             const SizedBox(height: 12),
-                            _buildDropdown(_locationController, 'Select Region', _regions),
+                            _buildDropdown(
+                              context, 
+                              _locationController, 
+                              l10n?.selectRegion ?? 'Select Region', 
+                              LocationData.regions, 
+                              isRegion: true,
+                              onChanged: (v) {
+                                setState(() {
+                                  _locationController.text = v ?? '';
+                                  _districtController.text = ''; // Reset district
+                                });
+                              }
+                            ),
+                            if (_locationController.text.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              _buildDropdown(
+                                context,
+                                _districtController,
+                                'Select District',
+                                LocationData.getDistricts(_locationController.text),
+                              ),
+                            ],
                             const SizedBox(height: 12),
-                            _buildTextField(_cityController, 'City/Area', Icons.location_city),
-                            const SizedBox(height: 12),
-                            _buildDropdownValue(_selectedCategory, 'Select Category', _categories, (v) => setState(() => _selectedCategory = v)),
+                            _buildDropdownValue(context, _selectedCategory, l10n?.selectCategory ?? 'Select Category', _categories, (v) => setState(() => _selectedCategory = v), isCategory: true),
                             const SizedBox(height: 12),
                             TextField(
                               controller: _bioController,
                               maxLines: 3,
                               decoration: InputDecoration(
-                                labelText: 'Bio / Skills',
-                                hintText: 'Describe your skills and experience...',
+                                labelText: l10n?.bioSkills ?? 'Bio / Skills',
+                                hintText: l10n?.bioSkillsHint ?? 'Describe your skills and experience...',
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                               ),
                             ),
@@ -350,11 +408,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 color: Colors.orange.withOpacity(0.1),
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Row(
+                              child: Row(
                                 children: [
-                                  Icon(Icons.verified, size: 16, color: Colors.orange),
-                                  SizedBox(width: 8),
-                                  Expanded(child: Text('Upload Certificates (Required)', style: TextStyle(fontSize: 12, color: Colors.orange))),
+                                  const Icon(Icons.verified, size: 16, color: Colors.orange),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: Text(l10n?.uploadCertificates ?? 'Upload Certificates (Required)', style: const TextStyle(fontSize: 12, color: Colors.orange))),
                                 ],
                               ),
                             ),
@@ -380,7 +438,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             OutlinedButton.icon(
                               onPressed: _showAddCertificateDialog,
                               icon: const Icon(Icons.add_photo_alternate),
-                              label: const Text('Add Certificate'),
+                              label: Text(l10n?.addCertificate ?? 'Add Certificate'),
                               style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 45)),
                             ),
                             const SizedBox(height: 8),
@@ -399,17 +457,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                               child: _isLoading
                                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
-                                  : Text(widget.userType == 'Technician' ? 'Register as Technician' : 'Create Client Account'),
+                                  : Text(widget.userType == 'Technician' ? (l10n?.registerAsTechnician ?? 'Register as Technician') : (l10n?.createClientAccount ?? 'Create Client Account')),
                             ),
                           ),
                           const SizedBox(height: 16),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Text("Already have an account? "),
+                              Text(l10n?.alreadyHaveAccount ?? "Already have an account? "),
                               TextButton(
                                 onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-                                child: const Text('Login', style: TextStyle(fontWeight: FontWeight.bold)),
+                                child: Text(l10n?.login ?? 'Login', style: const TextStyle(fontWeight: FontWeight.bold)),
                               ),
                             ],
                           ),
@@ -431,7 +489,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
       controller: c,
       keyboardType: keyboardType,
       obscureText: obscureText,
-      decoration: InputDecoration(labelText: l, prefixIcon: Icon(i), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+      decoration: InputDecoration(
+        labelText: l,
+        labelStyle: const TextStyle(color: AppColors.grayText, fontSize: 14),
+        prefixIcon: Icon(i, color: AppColors.primaryBlue),
+        filled: true,
+        fillColor: const Color(0xFFF8FAFC),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+        ),
+      ),
       validator: validator ?? (v) => v?.isEmpty == true ? 'Enter $l' : null,
     );
   }
@@ -442,40 +518,73 @@ class _RegisterScreenState extends State<RegisterScreen> {
       obscureText: !isVisible,
       decoration: InputDecoration(
         labelText: l,
-        prefixIcon: const Icon(Icons.lock_outline),
-        suffixIcon: IconButton(icon: Icon(isVisible ? Icons.visibility_off : Icons.visibility), onPressed: onToggle),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        labelStyle: const TextStyle(color: AppColors.grayText, fontSize: 14),
+        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primaryBlue),
+        suffixIcon: IconButton(
+          icon: Icon(isVisible ? Icons.visibility_off : Icons.visibility, color: AppColors.grayText),
+          onPressed: onToggle,
+        ),
+        filled: true,
+        fillColor: const Color(0xFFF8FAFC),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+        ),
       ),
       validator: (v) => v?.isEmpty == true ? 'Enter $l' : null,
     );
   }
 
-  Widget _buildDropdown(TextEditingController c, String hint, List<String> items) {
+  Widget _buildDropdown(BuildContext context, TextEditingController c, String hint, List<String> items, {bool isRegion = false, bool isCategory = false, void Function(String?)? onChanged}) {
     return Container(
-      decoration: BoxDecoration(border: Border.all(color: AppColors.borderGray), borderRadius: BorderRadius.circular(12)),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: c.text.isEmpty ? null : c.text,
-          hint: Text(hint),
+          value: c.text.isEmpty || !items.contains(c.text) ? null : c.text,
+          hint: Text(hint, style: const TextStyle(color: AppColors.grayText, fontSize: 14)),
           isExpanded: true,
-          items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-          onChanged: (v) => setState(() => c.text = v ?? ''),
+          items: items.map((e) {
+            String localizedText = e;
+            if (isRegion) localizedText = LocalizationHelpers.getLocalizedRegion(context, e);
+            if (isCategory) localizedText = LocalizationHelpers.getLocalizedCategory(context, e);
+            return DropdownMenuItem(value: e, child: Text(localizedText));
+          }).toList(),
+          onChanged: onChanged ?? (v) => setState(() => c.text = v ?? ''),
         ),
       ),
     );
   }
 
-  Widget _buildDropdownValue(String? value, String hint, List<String> items, Function(String?) onChanged) {
+  Widget _buildDropdownValue(BuildContext context, String? value, String hint, List<String> items, Function(String?) onChanged, {bool isRegion = false, bool isCategory = false}) {
     return Container(
-      decoration: BoxDecoration(border: Border.all(color: AppColors.borderGray), borderRadius: BorderRadius.circular(12)),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: value,
-          hint: Text(hint),
+          hint: Text(hint, style: const TextStyle(color: AppColors.grayText, fontSize: 14)),
           isExpanded: true,
-          items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+          items: items.map((e) {
+            String localizedText = e;
+            if (isRegion) localizedText = LocalizationHelpers.getLocalizedRegion(context, e);
+            if (isCategory) localizedText = LocalizationHelpers.getLocalizedCategory(context, e);
+            return DropdownMenuItem(value: e, child: Text(localizedText));
+          }).toList(),
           onChanged: onChanged,
         ),
       ),

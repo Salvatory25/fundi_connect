@@ -57,6 +57,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     // Check auth state
     final auth = Provider.of<AuthProvider>(context, listen: false);
     if (auth.userId != null) {
+      if (!auth.isEmailVerified) {
+        Navigator.pushReplacementNamed(context, '/verify-email');
+        return;
+      }
       if (auth.userRole == 'admin') {
         Navigator.pushReplacementNamed(context, '/admin');
       } else if (auth.userRole == 'technician') {
@@ -112,10 +116,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         ),
                       ],
                     ),
-                    child: const Icon(
-                      Icons.handyman,
-                      size: 60,
-                      color: Color(0xFF2563EB),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(30),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Image.asset(
+                          'assets/icons/app_icon.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 30),

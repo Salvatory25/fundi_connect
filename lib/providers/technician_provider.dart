@@ -20,7 +20,7 @@ class TechnicianProvider with ChangeNotifier {
   List<Technician> get verifiedTechnicians =>
       _technicians.where((t) => t.isVerified).toList();
 
-  Future<void> fetchTechnicians({String? category, String? searchQuery, String? region}) async {
+  Future<void> fetchTechnicians({String? category, String? searchQuery, String? region, String? district}) async {
     _isLoading = true;
     notifyListeners();
 
@@ -56,6 +56,14 @@ class TechnicianProvider with ChangeNotifier {
         _technicians = _technicians
             .where((t) =>
                 t.location.toLowerCase().contains(region.toLowerCase()))
+            .toList();
+      }
+
+      // Filter by district (city field)
+      if (district != null && district.isNotEmpty) {
+        _technicians = _technicians
+            .where((t) =>
+                t.city.toLowerCase().contains(district.toLowerCase()))
             .toList();
       }
 
@@ -138,6 +146,7 @@ class TechnicianProvider with ChangeNotifier {
           experience: _technicians[index].experience,
           description: _technicians[index].description,
           location: _technicians[index].location,
+          city: _technicians[index].city,
           isVerified: true,
           rating: _technicians[index].rating,
           createdAt: _technicians[index].createdAt,
@@ -199,6 +208,7 @@ class TechnicianProvider with ChangeNotifier {
           experience: _technicians[index].experience,
           description: _technicians[index].description,
           location: _technicians[index].location,
+          city: _technicians[index].city,
           isVerified: _technicians[index].isVerified,
           rating: _technicians[index].rating,
           createdAt: _technicians[index].createdAt,

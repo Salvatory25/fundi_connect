@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
 import '../../utils/app_colors.dart';
+import '../../utils/localization_helpers.dart';
+import '../../utils/location_data.dart';
 
 class EditTechnicianProfileScreen extends StatefulWidget {
   const EditTechnicianProfileScreen({super.key});
@@ -24,11 +26,6 @@ class _EditTechnicianProfileScreenState extends State<EditTechnicianProfileScree
   final List<String> _categories = [
     'Electrical', 'Plumbing', 'Carpentry', 'Mechanical',
     'ICT', 'Electronics', 'Solar', 'HVAC', 'Construction',
-  ];
-
-  final List<String> _regions = [
-    'Arusha', 'Dar es Salaam', 'Kilimanjaro', 'Mwanza',
-    'Tanga', 'Mbeya', 'Morogoro', 'Zanzibar',
   ];
 
   @override
@@ -138,34 +135,44 @@ class _EditTechnicianProfileScreenState extends State<EditTechnicianProfileScree
                     // Specialization dropdown
                     _buildLabel('Specialization'),
                     _buildDropdown(
+                      context: context,
                       value: _selectedCategory,
                       hint: 'Select your specialization',
                       items: _categories,
                       onChanged: (v) => setState(() => _selectedCategory = v),
+                      isCategory: true,
                     ),
                     const SizedBox(height: 16),
 
                     // Region dropdown
                     _buildLabel('Region'),
                     _buildDropdown(
+                      context: context,
                       value: _selectedRegion,
                       hint: 'Select your region',
-                      items: _regions,
-                      onChanged: (v) => setState(() => _selectedRegion = v),
+                      items: LocationData.regions,
+                      onChanged: (v) {
+                        setState(() {
+                          _selectedRegion = v;
+                          _cityController.text = ''; // Reset district
+                        });
+                      },
+                      isRegion: true,
                     ),
                     const SizedBox(height: 16),
 
-                    // City field
-                    _buildLabel('City / Area'),
-                    TextFormField(
-                      controller: _cityController,
-                      decoration: InputDecoration(
-                        hintText: 'e.g. Kinondoni, Ilala...',
-                        prefixIcon: const Icon(Icons.location_city),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    // District dropdown
+                    if (_selectedRegion != null && _selectedRegion!.isNotEmpty) ...[
+                      _buildLabel('District / Area'),
+                      _buildDropdown(
+                        context: context,
+                        value: _cityController.text.isEmpty ? null : _cityController.text,
+                        hint: 'Select your district',
+                        items: LocationData.getDistricts(_selectedRegion!),
+                        onChanged: (v) => setState(() => _cityController.text = v ?? ''),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 16),
+                    ],
 
                     // Bio field
                     _buildLabel('Bio / Skills Description'),
@@ -228,10 +235,13 @@ class _EditTechnicianProfileScreenState extends State<EditTechnicianProfileScree
   }
 
   Widget _buildDropdown({
+    required BuildContext context,
     required String? value,
     required String hint,
     required List<String> items,
     required void Function(String?) onChanged,
+    bool isRegion = false,
+    bool isCategory = false,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -241,10 +251,15 @@ class _EditTechnicianProfileScreenState extends State<EditTechnicianProfileScree
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: value,
+          value: value != null && items.contains(value) ? value : null,
           hint: Text(hint),
           isExpanded: true,
-          items: items.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+          items: items.map((e) {
+            String localizedText = e;
+            if (isRegion) localizedText = LocalizationHelpers.getLocalizedRegion(context, e);
+            if (isCategory) localizedText = LocalizationHelpers.getLocalizedCategory(context, e);
+            return DropdownMenuItem(value: e, child: Text(localizedText));
+          }).toList(),
           onChanged: onChanged,
         ),
       ),

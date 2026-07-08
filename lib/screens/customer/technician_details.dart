@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../providers/review_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/booking_provider.dart';
+import '../../providers/wishlist_provider.dart';
 import '../chat_screen.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -22,19 +23,28 @@ class TechnicianDetailsScreen extends StatefulWidget {
 }
 
 class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
-  bool _isFavorite = false;
   int _selectedTab = 0; // 0: About, 1: Reviews
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      if (auth.userId != null) {
+        Provider.of<WishlistProvider>(context, listen: false)
+            .fetchFavorites(auth.userId!);
+      }
       Provider.of<ReviewProvider>(context, listen: false)
           .fetchTechnicianReviews(widget.technician.id);
     });
   }
+
   @override
   Widget build(BuildContext context) {
+    final authProvider = Provider.of<AuthProvider>(context);
+    final wishlistProvider = Provider.of<WishlistProvider>(context);
+    final isFav = wishlistProvider.isFavorite(widget.technician.id);
+
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.technician.user?.fullName ?? 'Unknown'),
@@ -43,23 +53,35 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              _isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: _isFavorite ? Colors.red : AppColors.white,
+              isFav ? Icons.favorite : Icons.favorite_border,
+              color: isFav ? Colors.red : AppColors.white,
             ),
-            onPressed: () {
-              setState(() {
-                _isFavorite = !_isFavorite;
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    _isFavorite
-                        ? 'Added to favorites'
-                        : 'Removed from favorites',
+            onPressed: () async {
+              if (authProvider.userId != null) {
+                final messenger = ScaffoldMessenger.of(context);
+                final success = await wishlistProvider.toggleFavorite(
+                  authProvider.userId!,
+                  widget.technician.id,
+                );
+                if (success) {
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        !isFav
+                            ? 'Added to favorites'
+                            : 'Removed from favorites',
+                      ),
+                      duration: const Duration(seconds: 1),
+                    ),
+                  );
+                }
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Please login to save technicians'),
                   ),
-                  duration: const Duration(seconds: 1),
-                ),
-              );
+                );
+              }
             },
           ),
           IconButton(
@@ -83,7 +105,7 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
             // Profile Header
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [AppColors.primaryBlue, AppColors.heroOverlay],
@@ -91,83 +113,98 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(30),
-                  bottomRight: Radius.circular(30),
+                  bottomLeft: Radius.circular(36),
+                  bottomRight: Radius.circular(36),
                 ),
               ),
               child: Column(
                 children: [
-                  // Profile Image Circle
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.white, width: 3),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.2),
-                          blurRadius: 10,
-                          offset: const Offset(0, 5),
+                  // Profile Image Circle with double ring glow
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 120,
+                        height: 120,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.12),
+                          shape: BoxShape.circle,
                         ),
-                      ],
-                    ),
-                    child: const CircleAvatar(
-                      radius: 58,
-                      backgroundColor: AppColors.white,
-                      child: Icon(
-                        Icons.person,
-                        size: 70,
-                        color: AppColors.primaryBlue,
                       ),
-                    ),
+                      Container(
+                        width: 104,
+                        height: 104,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.15),
+                              blurRadius: 15,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: const CircleAvatar(
+                          radius: 50,
+                          backgroundColor: Colors.white,
+                          child: Icon(
+                            Icons.person,
+                            size: 60,
+                            color: AppColors.primaryBlue,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   Text(
                     widget.technician.user?.fullName ?? 'Unknown',
                     style: const TextStyle(
                       fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.white,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: -0.5,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                     decoration: BoxDecoration(
-                      color: AppColors.white,
+                      color: Colors.white.withOpacity(0.15),
                       borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withOpacity(0.25), width: 1),
                     ),
                     child: Text(
                       widget.technician.specialization,
                       style: const TextStyle(
-                        color: AppColors.primaryBlue,
+                        color: Colors.white,
                         fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   // Rating Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.star,
-                          color: AppColors.warningYellow, size: 20),
+                      const Icon(Icons.star_rounded, color: AppColors.warningYellow, size: 24),
                       const SizedBox(width: 4),
                       Text(
                         widget.technician.rating.toString(),
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.white,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Container(
                         width: 1,
-                        height: 20,
-                        color: AppColors.white.withOpacity(0.5),
+                        height: 14,
+                        color: Colors.white.withOpacity(0.3),
                       ),
                       const SizedBox(width: 8),
                       Consumer<ReviewProvider>(
@@ -176,7 +213,8 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
                             '${reviewProvider.reviews.length} reviews',
                             style: TextStyle(
                               fontSize: 14,
-                              color: AppColors.white.withOpacity(0.9),
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withOpacity(0.9),
                             ),
                           );
                         },
@@ -197,33 +235,29 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
                       onPressed: () async {
                         final phoneUri =
                             Uri(scheme: 'tel', path: widget.technician.user?.phone ?? '');
+                        final messenger = ScaffoldMessenger.of(context);
                         if (await canLaunchUrl(phoneUri)) {
-                          if (mounted) {
-                            await launchUrl(phoneUri);
-                          }
+                          await launchUrl(phoneUri);
                         } else {
-                          if (mounted) {
-                            // ignore: use_build_context_synchronously
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Could not launch phone')),
-                            );
-                          }
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text('Could not launch phone')),
+                          );
                         }
                       },
-                      icon: const Icon(Icons.call),
-                      label: const Text('Call Now'),
+                      icon: const Icon(Icons.call, size: 18),
+                      label: const Text('Call Now', style: TextStyle(fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.successGreen,
-                        foregroundColor: AppColors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () {
@@ -237,45 +271,42 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.chat),
-                      label: const Text('Chat'),
+                      icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                      label: const Text('Chat', style: TextStyle(fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryBlue,
-                        foregroundColor: AppColors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () async {
                         final emailUri = Uri(
                             scheme: 'mailto', path: widget.technician.user?.email ?? '');
+                        final messenger = ScaffoldMessenger.of(context);
                         if (await canLaunchUrl(emailUri)) {
-                          if (mounted) {
-                            await launchUrl(emailUri);
-                          }
+                          await launchUrl(emailUri);
                         } else {
-                          if (mounted) {
-                            // ignore: use_build_context_synchronously
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Could not launch email')),
-                            );
-                          }
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text('Could not launch email')),
+                          );
                         }
                       },
-                      icon: const Icon(Icons.email),
-                      label: const Text('Email'),
+                      icon: const Icon(Icons.mail_outline, size: 18),
+                      label: const Text('Email', style: TextStyle(fontWeight: FontWeight.bold)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primaryBlue,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(color: Color(0xFFE2E8F0)),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                     ),
@@ -284,14 +315,18 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
               ),
             ),
 
-            // Tabs
+            // Tabs Selector with Custom Sliding Capsule layout
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(14),
+              ),
               child: Row(
                 children: [
-                  _buildTab('About', 0),
-                  const SizedBox(width: 20),
-                  _buildTab('Reviews', 1),
+                  Expanded(child: _buildTab('About', 0)),
+                  Expanded(child: _buildTab('Reviews', 1)),
                 ],
               ),
             ),
@@ -310,16 +345,17 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
                 child: ElevatedButton(
                   onPressed: _showBookingDialog,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryBlue,
-                    foregroundColor: AppColors.white,
+                    backgroundColor: AppColors.successGreen,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30),
                     ),
+                    elevation: 0,
                   ),
                   child: const Text(
                     'Book Now',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5),
                   ),
                 ),
               ),
@@ -331,33 +367,35 @@ class _TechnicianDetailsScreenState extends State<TechnicianDetailsScreen> {
   }
 
   Widget _buildTab(String title, int index) {
+    final bool isActive = _selectedTab == index;
     return GestureDetector(
       onTap: () {
         setState(() {
           _selectedTab = index;
         });
       },
-      child: Column(
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: _selectedTab == index
-                  ? AppColors.primaryBlue
-                  : AppColors.grayText,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: isActive ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isActive ? [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 5,
+              offset: const Offset(0, 2),
             ),
+          ] : null,
+        ),
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: isActive ? AppColors.primaryBlue : AppColors.grayText,
           ),
-          const SizedBox(height: 4),
-          Container(
-            height: 2,
-            width: 50,
-            color: _selectedTab == index
-                ? AppColors.primaryBlue
-                : Colors.transparent,
-          ),
-        ],
+          textAlign: TextAlign.center,
+        ),
       ),
     );
   }

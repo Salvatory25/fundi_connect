@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/locale_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../widgets/custom_button.dart';
 import '../../utils/app_colors.dart';
 import 'booking_history_screen.dart';
 import '../wallet_screen.dart';
+import 'saved_technicians_screen.dart';
 
 class CustomerProfileScreen extends StatelessWidget {
   const CustomerProfileScreen({super.key});
@@ -24,6 +26,8 @@ class CustomerProfileScreen extends StatelessWidget {
       ),
     );
     if (confirmed == true) {
+      // ignore: use_build_context_synchronously
+      Provider.of<NotificationProvider>(context, listen: false).stopListening();
       // ignore: use_build_context_synchronously
       Provider.of<AuthProvider>(context, listen: false).logout();
       if (context.mounted) {
@@ -108,7 +112,12 @@ class CustomerProfileScreen extends StatelessWidget {
                         leading: const Icon(Icons.favorite_border),
                         title: const Text('Saved Technicians'),
                         trailing: const Icon(Icons.chevron_right),
-                        onTap: () {},
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const SavedTechniciansScreen()),
+                          );
+                        },
                       ),
                       const Divider(),
                       ListTile(

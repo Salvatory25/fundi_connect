@@ -6,7 +6,7 @@ class AppColors {
   static const Color darkText = Color(0xFF1F2937); // Primary text color
   
   // Secondary & Accent Colors
-  static const Color lightBackground = Color(0xFFF9FAFB); // Section backgrounds
+  static const Color lightBackground = Color(0xFFF8FAFC); // Section backgrounds
   static const Color successGreen = Color(0xFF10B981); // Rating block, success indicators
   static const Color warningYellow = Color(0xFFF59E0B); // Star ratings
   static const Color borderGray = Color(0xFFE5E7EB); // Dividers, card borders

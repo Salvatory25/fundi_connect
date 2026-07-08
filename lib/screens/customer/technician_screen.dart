@@ -10,12 +10,14 @@ class TechniciansScreen extends StatefulWidget {
   final String? initialCategory;
   final String? initialSearchQuery;
   final String? initialRegion;
+  final String? initialDistrict;
 
   const TechniciansScreen({
     super.key,
     this.initialCategory,
     this.initialSearchQuery,
     this.initialRegion,
+    this.initialDistrict,
   });
 
   @override
@@ -66,6 +68,7 @@ class _TechniciansScreenState extends State<TechniciansScreen> {
       category: _selectedCategory == 'All' ? null : _selectedCategory,
       searchQuery: _searchController.text,
       region: widget.initialRegion,
+      district: widget.initialDistrict,
     );
   }
 
@@ -74,6 +77,9 @@ class _TechniciansScreenState extends State<TechniciansScreen> {
     if (_selectedCategory != 'All') parts.add(_selectedCategory);
     if (widget.initialRegion != null && widget.initialRegion!.isNotEmpty) {
       parts.add(widget.initialRegion!);
+    }
+    if (widget.initialDistrict != null && widget.initialDistrict!.isNotEmpty) {
+      parts.add(widget.initialDistrict!);
     }
     return parts.isEmpty ? 'All Technicians' : parts.join(' · ');
   }
@@ -185,7 +191,13 @@ class _TechniciansScreenState extends State<TechniciansScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const TechnicianMapScreen()),
+                MaterialPageRoute(
+                  builder: (_) => TechnicianMapScreen(
+                    category: _selectedCategory,
+                    searchQuery: _searchController.text,
+                    region: widget.initialRegion,
+                  ),
+                ),
               );
             },
           ),

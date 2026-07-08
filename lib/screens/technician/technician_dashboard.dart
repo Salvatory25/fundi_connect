@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/technician_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../services/location_service.dart';
 import '../../utils/app_colors.dart';
 import 'technician_bookings.dart';
@@ -10,6 +11,7 @@ import 'earnings_screen.dart';
 import 'technician_profile.dart';
 import 'edit_technician_profile_screen.dart';
 import '../customer/chat_list_screen.dart';
+import '../notification_screen.dart';
 import 'dart:async';
 
 class TechnicianDashboard extends StatefulWidget {
@@ -28,6 +30,13 @@ class _TechnicianDashboardState extends State<TechnicianDashboard> {
   void initState() {
     super.initState();
     _startLocationTracking();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      if (auth.userId != null) {
+        Provider.of<NotificationProvider>(context, listen: false)
+            .startListening(auth.userId!);
+      }
+    });
   }
 
   @override
@@ -202,9 +211,46 @@ class _TechnicianHomeTabState extends State<TechnicianHomeTab> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: Colors.white,
         actions: [
+          Consumer<NotificationProvider>(
+            builder: (context, notificationProvider, child) {
+              final count = notificationProvider.unreadCount;
+              return Stack(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.notifications_none, color: Colors.white),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const NotificationScreen()),
+                      );
+                    },
+                  ),
+                  if (count > 0)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+                        child: Text(
+                          '$count',
+                          style: const TextStyle(color: Colors.white, fontSize: 8),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () {
+              Provider.of<NotificationProvider>(context, listen: false).stopListening();
               authProvider.logout();
               Navigator.pushReplacementNamed(context, '/');
             },

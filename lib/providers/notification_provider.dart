@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/notification.dart';
+import '../services/notification_service.dart';
 
 class NotificationProvider with ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   List<NotificationModel> _notifications = [];
   bool _isLoading = false;
   String? _error;
+  StreamSubscription<QuerySnapshot>? _realtimeSubscription;
 
   List<NotificationModel> get notifications => _notifications;
   bool get isLoading => _isLoading;
@@ -14,27 +17,70 @@ class NotificationProvider with ChangeNotifier {
 
   int get unreadCount => _notifications.where((n) => !n.isRead).length;
 
-  Future<void> fetchNotifications(String userId) async {
+  void startListening(String userId) {
     _isLoading = true;
-    notifyListeners();
+    _realtimeSubscription?.cancel();
+    
+    final DateTime listenerStartTime = DateTime.now();
+    debugPrint("Started listening to notifications for user: $userId at $listenerStartTime");
 
-    try {
-      final snapshot = await _firestore
-          .collection('notifications')
-          .where('user_id', isEqualTo: userId)
-          .orderBy('created_at', descending: true)
-          .get();
+    _realtimeSubscription = _firestore
+        .collection('notifications')
+        .where('user_id', isEqualTo: userId)
+        .snapshots()
+        .listen((snapshot) {
+      final List<NotificationModel> updatedList = [];
+      
+      for (var doc in snapshot.docs) {
+        final data = doc.data();
+        final notification = NotificationModel.fromJson({...data, 'id': doc.id});
+        updatedList.add(notification);
+      }
 
-      _notifications = snapshot.docs.map((doc) {
-        return NotificationModel.fromJson({...doc.data(), 'id': doc.id});
-      }).toList();
+      // Sort by created_at descending
+      updatedList.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+      // Check for newly added documents to trigger local notification
+      for (var change in snapshot.docChanges) {
+        if (change.type == DocumentChangeType.added) {
+          final data = change.doc.data();
+          if (data != null) {
+            final notification = NotificationModel.fromJson({...data, 'id': change.doc.id});
+            final isRead = data['is_read'] == 1 || data['is_read'] == true || data['is_read'] == 'Yes';
+            
+            // Only notify if notification is new and unread
+            if (notification.createdAt.isAfter(listenerStartTime) && !isRead) {
+              NotificationService.showNotification(
+                id: change.doc.id.hashCode,
+                title: notification.title,
+                body: notification.message,
+              );
+            }
+          }
+        }
+      }
+
+      _notifications = updatedList;
+      _isLoading = false;
       _error = null;
-    } catch (e) {
+      notifyListeners();
+    }, onError: (e) {
+      _isLoading = false;
       _error = e.toString();
-    }
+      debugPrint("Error in notifications stream: $e");
+      notifyListeners();
+    });
+  }
 
-    _isLoading = false;
-    notifyListeners();
+  void stopListening() {
+    _realtimeSubscription?.cancel();
+    _realtimeSubscription = null;
+    debugPrint("Stopped listening to notifications.");
+  }
+
+  Future<void> fetchNotifications(String userId) async {
+    // Keep for backward compatibility but route to startListening
+    startListening(userId);
   }
 
   Future<void> markAsRead(String notificationId) async {
@@ -62,6 +108,33 @@ class NotificationProvider with ChangeNotifier {
     }
   }
 
+  Future<void> markChatNotificationsAsRead(String currentUserId, String otherUserId) async {
+    try {
+      final unreadDocs = await _firestore
+          .collection('notifications')
+          .where('user_id', isEqualTo: currentUserId)
+          .where('sender_id', isEqualTo: otherUserId)
+          .where('type', isEqualTo: 'chat')
+          .get();
+
+      final batch = _firestore.batch();
+      bool hasUpdates = false;
+      for (var doc in unreadDocs.docs) {
+        final data = doc.data();
+        final isRead = data['is_read'] == 1 || data['is_read'] == true || data['is_read'] == 'Yes';
+        if (!isRead) {
+          batch.update(doc.reference, {'is_read': true});
+          hasUpdates = true;
+        }
+      }
+      if (hasUpdates) {
+        await batch.commit();
+      }
+    } catch (e) {
+      debugPrint("Error marking chat notifications as read: $e");
+    }
+  }
+
   // Method to send notification (usually from backend, but kept for UI triggers)
   Future<void> sendNotification(NotificationModel notification) async {
     try {
@@ -69,6 +142,12 @@ class NotificationProvider with ChangeNotifier {
     } catch (e) {
       debugPrint("Error sending notification: $e");
     }
+  }
+
+  @override
+  void dispose() {
+    stopListening();
+    super.dispose();
   }
 }
 

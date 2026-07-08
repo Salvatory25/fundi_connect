@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/technician_provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/locale_provider.dart';
+import '../../providers/notification_provider.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import '../../utils/app_colors.dart';
 import 'services_screen.dart';
@@ -22,6 +22,7 @@ import 'technician_screen.dart';
 import 'careers_screen.dart';
 import 'chat_list_screen.dart';
 import '../auth/register_screen.dart';
+import '../../utils/location_data.dart';
 
 class CustomerHomeScreen extends StatefulWidget {
   const CustomerHomeScreen({super.key});
@@ -34,17 +35,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   int _selectedIndex = 0;
   String _selectedService = 'Electrical';
   String _selectedRegion = 'Arusha';
-
-  final List<String> _regions = const [
-    'Arusha',
-    'Dar es Salaam',
-    'Kilimanjaro',
-    'Mwanza',
-    'Tanga',
-    'Mbeya',
-    'Morogoro',
-    'Zanzibar',
-  ];
+  String? _selectedDistrict;
 
   final List<Map<String, dynamic>> _servicesGrid = [
     {
@@ -93,6 +84,11 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadTechnicians();
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      if (auth.userId != null) {
+        Provider.of<NotificationProvider>(context, listen: false)
+            .startListening(auth.userId!);
+      }
     });
   }
 
@@ -108,9 +104,41 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         builder: (_) => TechniciansScreen(
           initialCategory: _selectedService,
           initialRegion: _selectedRegion,
+          initialDistrict: _selectedDistrict,
         ),
       ),
     );
+  }
+
+  String _getLocalizedRegion(BuildContext context, String region) {
+    final l10n = AppLocalizations.of(context);
+    switch (region) {
+      case 'Arusha': return l10n?.regionArusha ?? 'Arusha';
+      case 'Dar es Salaam': return l10n?.regionDarEsSalaam ?? 'Dar es Salaam';
+      case 'Kilimanjaro': return l10n?.regionKilimanjaro ?? 'Kilimanjaro';
+      case 'Mwanza': return l10n?.regionMwanza ?? 'Mwanza';
+      case 'Tanga': return l10n?.regionTanga ?? 'Tanga';
+      case 'Mbeya': return l10n?.regionMbeya ?? 'Mbeya';
+      case 'Morogoro': return l10n?.regionMorogoro ?? 'Morogoro';
+      case 'Zanzibar': return l10n?.regionZanzibar ?? 'Zanzibar';
+      default: return region;
+    }
+  }
+
+  String _getLocalizedCategory(BuildContext context, String category) {
+    final l10n = AppLocalizations.of(context);
+    switch (category) {
+      case 'Electrical': return l10n?.categoryElectrical ?? 'Electrical';
+      case 'Plumbing': return l10n?.categoryPlumbing ?? 'Plumbing';
+      case 'Carpentry': return l10n?.categoryCarpentry ?? 'Carpentry';
+      case 'Mechanical': return l10n?.categoryMechanical ?? 'Mechanical';
+      case 'ICT': return l10n?.categoryICT ?? 'ICT';
+      case 'Electronics': return l10n?.categoryElectronics ?? 'Electronics';
+      case 'Solar': return l10n?.categorySolar ?? 'Solar';
+      case 'HVAC': return l10n?.categoryHVAC ?? 'HVAC';
+      case 'Construction': return l10n?.categoryConstruction ?? 'Construction';
+      default: return category;
+    }
   }
 
   // Navigation Methods
@@ -203,12 +231,17 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isSwahili = Provider.of<LocaleProvider>(context).locale.languageCode == 'sw';
     return Scaffold(
       appBar: AppBar(
-        leading: const Padding(
-          padding: EdgeInsets.all(8.0),
-          child: Icon(Icons.handyman, color: AppColors.white, size: 28),
+        leading: Padding(
+          padding: const EdgeInsets.all(10.0),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Image.asset(
+              'assets/icons/app_icon.png',
+              fit: BoxFit.contain,
+            ),
+          ),
         ),
         title: Text(
           l10n?.appTitle ?? 'FundConnect',
@@ -261,44 +294,54 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               }
             },
             itemBuilder: (context) => [
-              const PopupMenuItem(value: 'Services', child: Text('📋 Services')),
-              const PopupMenuItem(value: 'HowItWorks', child: Text('❓ How It Works')),
-              const PopupMenuItem(value: 'Technicians', child: Text('🔧 Technicians')),
-              const PopupMenuItem(value: 'About', child: Text('ℹ️ About')),
-              const PopupMenuItem(value: 'HelpCenter', child: Text('🆘 Help Center')),
-              const PopupMenuItem(value: 'Safety', child: Text('🛡️ Safety')),
-              const PopupMenuItem(value: 'Terms', child: Text('📜 Terms')),
-              const PopupMenuItem(value: 'Privacy', child: Text('🔒 Privacy')),
-              const PopupMenuItem(value: 'Careers', child: Text('💼 Careers')),
-              const PopupMenuItem(value: 'Contact', child: Text('📞 Contact Us')),
-              const PopupMenuItem(value: 'Stories', child: Text('📖 Success Stories')),
+              PopupMenuItem(value: 'Services', child: Text('📋 ${l10n?.services ?? 'Services'}')),
+              PopupMenuItem(value: 'HowItWorks', child: Text('❓ ${l10n?.howItWorks ?? 'How It Works'}')),
+              PopupMenuItem(value: 'Technicians', child: Text('🔧 ${l10n?.technicians ?? 'Technicians'}')),
+              PopupMenuItem(value: 'About', child: Text('ℹ️ ${l10n?.about ?? 'About'}')),
+              PopupMenuItem(value: 'HelpCenter', child: Text('🆘 ${l10n?.helpCenter ?? 'Help Center'}')),
+              PopupMenuItem(value: 'Safety', child: Text('🛡️ ${l10n?.safety ?? 'Safety'}')),
+              PopupMenuItem(value: 'Terms', child: Text('📜 ${l10n?.terms ?? 'Terms'}')),
+              PopupMenuItem(value: 'Privacy', child: Text('🔒 ${l10n?.privacy ?? 'Privacy'}')),
+              PopupMenuItem(value: 'Careers', child: Text('💼 ${l10n?.careers ?? 'Careers'}')),
+              PopupMenuItem(value: 'Contact', child: Text('📞 ${l10n?.contactUs ?? 'Contact Us'}')),
+              PopupMenuItem(value: 'Stories', child: Text('📖 ${l10n?.successStories ?? 'Success Stories'}')),
             ],
           ),
-          Stack(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.notifications_none, color: AppColors.white),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const NotificationScreen()),
-                  );
-                },
-              ),
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(10),
+          Consumer<NotificationProvider>(
+            builder: (context, notificationProvider, child) {
+              final count = notificationProvider.unreadCount;
+              return Stack(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.notifications_none, color: AppColors.white),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const NotificationScreen()),
+                      );
+                    },
                   ),
-                  constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
-                  child: const Text('2', style: TextStyle(color: Colors.white, fontSize: 8), textAlign: TextAlign.center),
-                ),
-              ),
-            ],
+                  if (count > 0)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+                        child: Text(
+                          '$count',
+                          style: const TextStyle(color: Colors.white, fontSize: 8),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
           const SizedBox(width: 8),
         ],
@@ -324,7 +367,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           BottomNavigationBarItem(
               icon: const Icon(Icons.bookmark_outline), label: l10n?.bookings ?? 'Bookings'),
           BottomNavigationBarItem(
-              icon: const Icon(Icons.chat_bubble_outline), label: isSwahili ? 'Meseji' : 'Messages'),
+              icon: const Icon(Icons.chat_bubble_outline), label: l10n?.messages ?? 'Messages'),
           BottomNavigationBarItem(
               icon: const Icon(Icons.person_outline), label: l10n?.profile ?? 'Profile'),
         ],
@@ -335,12 +378,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   Widget _buildHomeScreen() {
     final l10n = AppLocalizations.of(context);
     final authProvider = Provider.of<AuthProvider>(context);
-    final localeProvider = Provider.of<LocaleProvider>(context);
     final user = authProvider.currentUser;
     final isPendingTechnician = user != null && user.role == 'technician' && user.status == 'pending';
     final isActiveTechnician = user != null && user.role == 'technician' && user.status == 'active';
     final isRejectedTechnician = user != null && user.role == 'technician' && user.status == 'rejected';
-    final isSwahili = localeProvider.locale.languageCode == 'sw';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -349,19 +390,19 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         children: [
           if (isPendingTechnician) ...[
             const SizedBox(height: 20),
-            _buildPendingVerificationBanner(isSwahili),
+            _buildPendingVerificationBanner(),
           ],
           if (isActiveTechnician) ...[
             const SizedBox(height: 20),
-            _buildActiveTechnicianBanner(isSwahili),
+            _buildActiveTechnicianBanner(),
           ],
           if (isRejectedTechnician) ...[
             const SizedBox(height: 20),
-            _buildRejectedTechnicianBanner(isSwahili),
+            _buildRejectedTechnicianBanner(),
           ],
           const SizedBox(height: 20),
           Text(
-            l10n?.findSkilledTechnicians ?? 'Find Skilled Technicians Near You, Instantly',
+            l10n?.findSkilledTechniciansNearYou ?? 'Find Skilled Technicians Near You, Instantly',
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
@@ -370,9 +411,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            isSwahili
-                ? 'Ungana na wataalamu waliothibitishwa kote Tanzania.'
-                : 'Connect with verified experts across Tanzania.',
+            l10n?.connectWithVerifiedExperts ?? 'Connect with verified experts across Tanzania.',
             style: const TextStyle(
               fontSize: 14,
               color: AppColors.grayText,
@@ -385,9 +424,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           const SizedBox(height: 28),
 
           // Popular services
-          const Text(
-            'Popular Services:',
-            style: TextStyle(
+          Text(
+            l10n?.popularServices ?? 'Popular Services:',
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: AppColors.darkText,
@@ -398,18 +437,18 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           const SizedBox(height: 28),
 
           // Our Services heading
-          const Text(
-            'All Services',
-            style: TextStyle(
+          Text(
+            l10n?.allServices ?? 'All Services',
+            style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
               color: AppColors.darkText,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'One Platform for All Technical Needs',
-            style: TextStyle(
+          Text(
+            l10n?.onePlatformForTechnicalNeeds ?? 'One Platform for All Technical Needs',
+            style: const TextStyle(
               fontSize: 14,
               color: AppColors.grayText,
             ),
@@ -430,48 +469,54 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
-  Widget _buildPendingVerificationBanner(bool isSwahili) {
+  Widget _buildPendingVerificationBanner() {
+    final l10n = AppLocalizations.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.amber.shade50,
-        border: Border.all(color: Colors.amber.shade400, width: 1.5),
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFFFFFBEB), // Soft warm amber
+        border: Border.all(color: const Color(0xFFFDE68A), width: 1),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.amber.shade100.withOpacity(0.5),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+            color: const Color(0xFFF59E0B).withOpacity(0.04),
+            blurRadius: 15,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.hourglass_empty_rounded, color: Colors.amber.shade800, size: 28),
-          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFEF3C7),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.hourglass_empty_rounded, color: Color(0xFFD97706), size: 22),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isSwahili ? 'Kusubiri Uhakiki wa Msimamizi' : 'Awaiting Admin Verification',
-                  style: TextStyle(
+                  l10n?.awaitingAdminVerification ?? 'Awaiting Admin Verification',
+                  style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: Colors.amber.shade900,
+                    color: Color(0xFF92400E),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  isSwahili 
-                      ? 'Wasifu wako wa ufundi unakaguliwa na msimamizi. Unaweza kutumia programu hii kama mteja kwa sasa. Tutakujulisha ukishaidhinishwa!' 
-                      : 'Your technician profile is currently under review by our admin. You can use the app as a client in the meantime. We will notify you once approved!',
-                  style: TextStyle(
+                  l10n?.awaitingAdminVerificationDesc ?? 'Your technician profile is currently under review by our admin. You can use the app as a client in the meantime. We will notify you once approved!',
+                  style: const TextStyle(
                     fontSize: 13,
-                    color: Colors.amber.shade900,
-                    height: 1.4,
+                    color: Color(0xFFB45309),
+                    height: 1.45,
                   ),
                 ),
               ],
@@ -482,64 +527,71 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
-  Widget _buildActiveTechnicianBanner(bool isSwahili) {
+  Widget _buildActiveTechnicianBanner() {
+    final l10n = AppLocalizations.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.green.shade50,
-        border: Border.all(color: Colors.green.shade400, width: 1.5),
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFFF0FDF4), // Soft green
+        border: Border.all(color: const Color(0xFFBBF7D0), width: 1),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.green.shade100.withOpacity(0.5),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+            color: const Color(0xFF22C55E).withOpacity(0.04),
+            blurRadius: 15,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.verified_user_rounded, color: Colors.green.shade700, size: 28),
-          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFDCFCE7),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.verified_user_rounded, color: Color(0xFF16A34A), size: 22),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isSwahili ? 'Uhakiki Umekamilika!' : 'Verification Approved!',
-                  style: TextStyle(
+                  l10n?.verificationApproved ?? 'Verification Approved!',
+                  style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: Colors.green.shade900,
+                    color: Color(0xFF166534),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  isSwahili
-                      ? 'Wasifu wako wa ufundi sasa umeidhinishwa kikamilifu! Bonyeza hapa kuingia kwenye Kituo chako cha Kazi cha Mafundi.'
-                      : 'Your technician profile has been fully verified and approved! Tap below to switch to your Technician Dashboard.',
-                  style: TextStyle(
+                  l10n?.verificationApprovedDesc ?? 'Your technician profile has been fully verified and approved! Tap below to switch to your Technician Dashboard.',
+                  style: const TextStyle(
                     fontSize: 13,
-                    color: Colors.green.shade900,
-                    height: 1.4,
+                    color: Color(0xFF15803D),
+                    height: 1.45,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 ElevatedButton.icon(
                   onPressed: () {
                     Navigator.pushReplacementNamed(context, '/technician');
                   },
-                  icon: const Icon(Icons.dashboard, size: 16),
+                  icon: const Icon(Icons.dashboard_outlined, size: 16),
                   label: Text(
-                    isSwahili ? 'Nenda Kituo cha Mafundi' : 'Switch to Tech Dashboard',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    l10n?.switchToTechDashboard ?? 'Switch to Tech Dashboard',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green.shade700,
+                    backgroundColor: const Color(0xFF16A34A),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),
                 ),
@@ -551,48 +603,54 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     );
   }
 
-  Widget _buildRejectedTechnicianBanner(bool isSwahili) {
+  Widget _buildRejectedTechnicianBanner() {
+    final l10n = AppLocalizations.of(context);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        border: Border.all(color: Colors.red.shade400, width: 1.5),
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFFFEF2F2), // Soft red
+        border: Border.all(color: const Color(0xFFFEE2E2), width: 1),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.red.shade100.withOpacity(0.5),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+            color: const Color(0xFFEF4444).withOpacity(0.04),
+            blurRadius: 15,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.gpp_bad_rounded, color: Colors.red.shade700, size: 28),
-          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: Color(0xFFFEE2E2),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.gpp_bad_rounded, color: Color(0xFFDC2626), size: 22),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isSwahili ? 'Uhakiki wa Ufundi Umekataliwa' : 'Verification Rejected',
-                  style: TextStyle(
+                  l10n?.verificationRejected ?? 'Verification Rejected',
+                  style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: Colors.red.shade900,
+                    color: Color(0xFF991B1B),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  isSwahili
-                      ? 'Uthibitishaji wa wasifu wako wa ufundi umekataliwa na msimamizi. Tafadhali wasiliana na msaada kwa wateja kwa maelezo zaidi.'
-                      : 'Your technician profile verification has been declined by the administrator. Please contact customer support for details.',
-                  style: TextStyle(
+                  l10n?.verificationRejectedDesc ?? 'Your technician profile verification has been declined by the administrator. Please contact customer support for details.',
+                  style: const TextStyle(
                     fontSize: 13,
-                    color: Colors.red.shade900,
-                    height: 1.4,
+                    color: Color(0xFFB91C1C),
+                    height: 1.45,
                   ),
                 ),
               ],
@@ -624,8 +682,8 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         childAspectRatio: 1.0,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        crossAxisSpacing: 16,
+        mainAxisSpacing: 16,
       ),
       itemCount: _servicesGrid.length,
       itemBuilder: (context, index) {
@@ -640,80 +698,156 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   }
 
   Widget _buildSearchCard() {
+    final l10n = AppLocalizations.of(context);
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.borderGray.withOpacity(0.5),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            l10n?.search ?? 'Search',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppColors.darkText,
+            ),
+          ),
+          const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.borderGray),
-              borderRadius: BorderRadius.circular(12),
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(16),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _selectedService,
-                isExpanded: true,
-                items: _servicesGrid.map((service) {
-                  return DropdownMenuItem<String>(
-                    value: service['category'] as String,
-                    child: Text(service['category'] as String),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => _selectedService = value);
-                },
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: [
+                const Icon(Icons.engineering_outlined, color: AppColors.primaryBlue),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _selectedService,
+                      isExpanded: true,
+                      style: const TextStyle(color: AppColors.darkText, fontSize: 15, fontWeight: FontWeight.w500, fontFamily: 'Poppins'),
+                      icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.grayText),
+                      items: _servicesGrid.map((service) {
+                        return DropdownMenuItem<String>(
+                          value: service['category'] as String,
+                          child: Text(_getLocalizedCategory(context, service['category'] as String)),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) setState(() => _selectedService = value);
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
           Container(
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.borderGray),
-              borderRadius: BorderRadius.circular(12),
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(16),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _selectedRegion,
-                isExpanded: true,
-                items: _regions.map((region) {
-                  return DropdownMenuItem<String>(
-                      value: region, child: Text(region));
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) setState(() => _selectedRegion = value);
-                },
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: [
+                const Icon(Icons.location_on_outlined, color: AppColors.primaryBlue),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _selectedRegion,
+                      isExpanded: true,
+                      style: const TextStyle(color: AppColors.darkText, fontSize: 15, fontWeight: FontWeight.w500, fontFamily: 'Poppins'),
+                      icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.grayText),
+                      items: LocationData.regions.map((region) {
+                        return DropdownMenuItem<String>(
+                            value: region, child: Text(_getLocalizedRegion(context, region)));
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() {
+                            _selectedRegion = value;
+                            _selectedDistrict = null; // Reset district when region changes
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
+          if (_selectedRegion.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.location_city_outlined, color: AppColors.primaryBlue),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _selectedDistrict,
+                        hint: const Text('All Districts', style: TextStyle(color: AppColors.grayText, fontSize: 15, fontFamily: 'Poppins')),
+                        isExpanded: true,
+                        style: const TextStyle(color: AppColors.darkText, fontSize: 15, fontWeight: FontWeight.w500, fontFamily: 'Poppins'),
+                        icon: const Icon(Icons.keyboard_arrow_down, color: AppColors.grayText),
+                        items: [
+                          const DropdownMenuItem<String>(value: null, child: Text('All Districts')),
+                          ...LocationData.getDistricts(_selectedRegion).map((district) {
+                            return DropdownMenuItem<String>(
+                                value: district, child: Text(district));
+                          }).toList(),
+                        ],
+                        onChanged: (value) {
+                          setState(() => _selectedDistrict = value);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: ElevatedButton.icon(
               onPressed: _performSearch,
+              icon: const Icon(Icons.search, size: 20),
+              label: Text(
+                l10n?.search ?? 'Search',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+              ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryBlue,
                 foregroundColor: AppColors.white,
+                elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30),
                 ),
-              ),
-              child: const Text(
-                'Search',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ),
@@ -739,17 +873,28 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     }
     return Chip(
       avatar: Icon(icon, size: 18, color: AppColors.primaryBlue),
-      label: Text(label),
+      label: Text(_getLocalizedCategory(context, label)),
       backgroundColor: AppColors.white,
-      side: const BorderSide(color: AppColors.borderGray),
+      side: const BorderSide(color: Color(0xFFE2E8F0)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
     );
   }
 
   Widget _buildServiceCard(String title, IconData icon, String category) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
       child: InkWell(
         onTap: () {
           Navigator.push(
@@ -759,14 +904,21 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             ),
           );
         },
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 38, color: AppColors.primaryBlue),
-            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primaryBlue.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 30, color: AppColors.primaryBlue),
+            ),
+            const SizedBox(height: 14),
             Text(
-              title,
+              _getLocalizedCategory(context, title),
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
@@ -777,14 +929,15 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
-                color: AppColors.primaryBlue.withOpacity(0.1),
+                color: AppColors.successGreen.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Text(
-                'Verified',
-                style: TextStyle(
+              child: Text(
+                l10n?.verified ?? 'Verified',
+                style: const TextStyle(
                   fontSize: 10,
-                  color: AppColors.primaryBlue,
+                  color: AppColors.successGreen,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),
@@ -795,6 +948,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   }
 
   Widget _buildTechnicianPromoCard() {
+    final l10n = AppLocalizations.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -809,9 +963,9 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Are You a Technician?',
-            style: TextStyle(
+          Text(
+            l10n?.areYouATechnician ?? 'Are You a Technician?',
+            style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
               color: AppColors.white,
@@ -819,7 +973,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            "Join Tanzania's fastest-growing platform for professionals.",
+            l10n?.joinAsTechnicianDesc ?? "Join Tanzania's fastest-growing platform for professionals.",
             style: TextStyle(
               fontSize: 14,
               color: AppColors.white.withOpacity(0.9),
@@ -835,10 +989,11 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(30),
               ),
+              elevation: 0,
             ),
-            child: const Text(
-              'Register as Technician',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            child: Text(
+              l10n?.registerAsTechnician ?? 'Register as Technician',
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],

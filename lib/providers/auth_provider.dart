@@ -9,6 +9,9 @@ class AuthProvider extends ChangeNotifier {
   final auth.FirebaseAuth _firebaseAuth = auth.FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  // Toggle for local demo mode. MUST be false for production release.
+  static const bool _isDemoMode = true;
+
   User? _currentUser;
   bool _isLoading = false;
   String? _errorMessage;
@@ -21,6 +24,17 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool? get isVerified => _currentUser?.status == 'active';
   bool get isLoading => _isLoading;
+  
+  bool get isEmailVerified {
+    final firebaseUser = _firebaseAuth.currentUser;
+    if (firebaseUser == null) return false;
+    
+    // Bypass verification for demo accounts
+    if (_isDemoMode && firebaseUser.email != null && firebaseUser.email!.endsWith('@demo.com')) {
+      return true;
+    }
+    return firebaseUser.emailVerified;
+  }
 
   bool get isTechnician => _currentUser?.role == 'technician';
   bool get isClient => _currentUser?.role == 'client';
@@ -36,6 +50,17 @@ class AuthProvider extends ChangeNotifier {
       await fetchUserData(firebaseUser.uid);
       if (_currentUser?.status == 'suspended') {
         await logout();
+        return;
+      }
+      
+      // Update FCM token on launch/restore session
+      try {
+        String? token = await FirebaseMessaging.instance.getToken();
+        if (token != null) {
+          await _firestore.collection('users').doc(firebaseUser.uid).update({'fcm_token': token});
+        }
+      } catch (e) {
+        debugPrint("Failed to update FCM token on session restore: $e");
       }
     }
   }
@@ -107,60 +132,62 @@ class AuthProvider extends ChangeNotifier {
       debugPrint("Login error: $e");
       
       // Auto-register demo accounts on first login attempt if they don't exist
-      final emailLower = email.trim().toLowerCase();
-      if (emailLower == 'admin@demo.com' && password == 'password123') {
-        try {
-          final registered = await register(
-            email: email,
-            password: password,
-            fullName: 'Admin User',
-            phone: '+255 111 222 333',
-            role: 'admin',
-          );
-          if (registered) return true;
-        } catch (regError) {
-          debugPrint("Auto-register admin failed: $regError");
-        }
-      } else if (emailLower == 'tech@demo.com' && password == 'password123') {
-        try {
-          final registered = await register(
-            email: email,
-            password: password,
-            fullName: 'Tech User',
-            phone: '+255 222 333 444',
-            role: 'technician',
-          );
-          if (registered && _currentUser != null) {
-            // Also register in technicians collection
-            final techData = {
-              'technician_id': _currentUser!.id,
-              'user_id': _currentUser!.id,
-              'specialization': 'Electrical',
-              'experience': '5 years',
-              'description': 'Senior electrical installer and maintenance expert.',
-              'location': 'Dar es Salaam',
-              'is_verified': true,
-              'rating': 4.8,
-              'created_at': DateTime.now().toIso8601String(),
-            };
-            await _firestore.collection('technicians').doc(_currentUser!.id).set(techData);
-            return true;
+      if (_isDemoMode) {
+        final emailLower = email.trim().toLowerCase();
+        if (emailLower == 'admin@demo.com' && password == 'password123') {
+          try {
+            final registered = await register(
+              email: email,
+              password: password,
+              fullName: 'Admin User',
+              phone: '+255 111 222 333',
+              role: 'admin',
+            );
+            if (registered) return true;
+          } catch (regError) {
+            debugPrint("Auto-register admin failed: $regError");
           }
-        } catch (regError) {
-          debugPrint("Auto-register technician failed: $regError");
-        }
-      } else if (emailLower == 'client@demo.com' && password == 'password123') {
-        try {
-          final registered = await register(
-            email: email,
-            password: password,
-            fullName: 'John Client',
-            phone: '+255 333 444 555',
-            role: 'client',
-          );
-          if (registered) return true;
-        } catch (regError) {
-          debugPrint("Auto-register client failed: $regError");
+        } else if (emailLower == 'tech@demo.com' && password == 'password123') {
+          try {
+            final registered = await register(
+              email: email,
+              password: password,
+              fullName: 'Tech User',
+              phone: '+255 222 333 444',
+              role: 'technician',
+            );
+            if (registered && _currentUser != null) {
+              // Also register in technicians collection
+              final techData = {
+                'technician_id': _currentUser!.id,
+                'user_id': _currentUser!.id,
+                'specialization': 'Electrical',
+                'experience': '5 years',
+                'description': 'Senior electrical installer and maintenance expert.',
+                'location': 'Dar es Salaam',
+                'is_verified': true,
+                'rating': 4.8,
+                'created_at': DateTime.now().toIso8601String(),
+              };
+              await _firestore.collection('technicians').doc(_currentUser!.id).set(techData);
+              return true;
+            }
+          } catch (regError) {
+            debugPrint("Auto-register technician failed: $regError");
+          }
+        } else if (emailLower == 'client@demo.com' && password == 'password123') {
+          try {
+            final registered = await register(
+              email: email,
+              password: password,
+              fullName: 'John Client',
+              phone: '+255 333 444 555',
+              role: 'client',
+            );
+            if (registered) return true;
+          } catch (regError) {
+            debugPrint("Auto-register client failed: $regError");
+          }
         }
       }
       
@@ -217,6 +244,15 @@ class AuthProvider extends ChangeNotifier {
           debugPrint("Failed to update FCM token on register: $e");
         }
         
+        // Send verification email if not a demo account
+        if (!_isDemoMode || !email.trim().toLowerCase().endsWith('@demo.com')) {
+          try {
+            await result.user!.sendEmailVerification();
+          } catch (e) {
+            debugPrint("Failed to send email verification during registration: $e");
+          }
+        }
+        
         _currentUser = newUser;
         _syncToPrefs(newUser);
         return true;
@@ -254,6 +290,21 @@ class AuthProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint("Password reset error: $e");
       rethrow;
+    }
+  }
+
+  Future<void> sendVerificationEmail() async {
+    final firebaseUser = _firebaseAuth.currentUser;
+    if (firebaseUser != null) {
+      await firebaseUser.sendEmailVerification();
+    }
+  }
+
+  Future<void> reloadUser() async {
+    final firebaseUser = _firebaseAuth.currentUser;
+    if (firebaseUser != null) {
+      await firebaseUser.reload();
+      notifyListeners();
     }
   }
 

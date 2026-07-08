@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../utils/app_colors.dart';
 import 'edit_technician_profile_screen.dart';
 
@@ -59,6 +60,9 @@ class _TechnicianProfileScreenState extends State<TechnicianProfileScreen> {
       ),
     );
     if (confirmed == true && mounted) {
+      if (context.mounted) {
+        Provider.of<NotificationProvider>(context, listen: false).stopListening();
+      }
       authProvider.logout();
       if (!context.mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);

@@ -4,6 +4,7 @@ import '../../../providers/technician_provider.dart';
 import '../../../widgets/technician_card.dart';
 import '../../../utils/app_colors.dart';
 import 'technician_details.dart';
+import 'technician_map_screen.dart';
 
 class TechnicianListPage extends StatelessWidget {
   final String category;
@@ -21,6 +22,21 @@ class TechnicianListPage extends StatelessWidget {
         title: Text('$category Technicians'),
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: AppColors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.map),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TechnicianMapScreen(
+                    category: category,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: Consumer<TechnicianProvider>(
         builder: (context, provider, _) {

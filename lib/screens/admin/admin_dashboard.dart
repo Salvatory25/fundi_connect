@@ -6,12 +6,14 @@ import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../utils/app_colors.dart';
 import 'pending_technicians_screen.dart';
 import 'verified_technicians_screen.dart';
 import 'all_users_screen.dart';
 import 'manager_withdrawals_screen.dart';
 import '../../providers/sos_provider.dart';
+import '../notification_screen.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -35,6 +37,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
   void initState() {
     super.initState();
     _preInitializeTempApp();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      if (auth.userId != null) {
+        Provider.of<NotificationProvider>(context, listen: false)
+            .startListening(auth.userId!);
+      }
+    });
   }
 
   void _preInitializeTempApp() {
@@ -71,9 +80,46 @@ class _AdminDashboardState extends State<AdminDashboard> {
         backgroundColor: AppColors.primaryBlue,
         foregroundColor: Colors.white,
         actions: [
+          Consumer<NotificationProvider>(
+            builder: (context, notificationProvider, child) {
+              final count = notificationProvider.unreadCount;
+              return Stack(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.notifications_none, color: Colors.white),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const NotificationScreen()),
+                      );
+                    },
+                  ),
+                  if (count > 0)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+                        child: Text(
+                          '$count',
+                          style: const TextStyle(color: Colors.white, fontSize: 8),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () {
+              Provider.of<NotificationProvider>(context, listen: false).stopListening();
               authProvider.logout();
               Navigator.pushReplacementNamed(context, '/');
             },
@@ -162,6 +208,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             leading: const Icon(Icons.logout, color: Colors.red),
             title: const Text('Logout', style: TextStyle(color: Colors.red)),
             onTap: () {
+              Provider.of<NotificationProvider>(context, listen: false).stopListening();
               Provider.of<AuthProvider>(context, listen: false).logout();
               Navigator.pushReplacementNamed(context, '/');
             },
@@ -803,22 +850,21 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
       final String uid = userCredential.user!.uid;
 
-      // ✅ Sign out immediately — this is the key fix for slowness.
-      // Without this, Firebase keeps the temp auth session alive in the
-      // background doing token refresh, blocking the UI thread.
-      await tempAuth.signOut();
-
-      // Write the Firestore user doc (use both uid & user_id for compatibility)
-      await FirebaseFirestore.instance.collection('users').doc(uid).set({
-        'user_id': uid,
-        'uid': uid,
-        'full_name': name,
-        'email': email,
-        'phone': phone,
-        'role': 'admin',
-        'status': 'active',
-        'created_at': DateTime.now().toIso8601String(),
-      });
+      // Run the Firestore write and the temporary sign-out in parallel
+      // to reduce network latency and make the process faster.
+      await Future.wait([
+        tempAuth.signOut(),
+        FirebaseFirestore.instance.collection('users').doc(uid).set({
+          'user_id': uid,
+          'uid': uid,
+          'full_name': name,
+          'email': email,
+          'phone': phone,
+          'role': 'admin',
+          'status': 'active',
+          'created_at': DateTime.now().toIso8601String(),
+        }),
+      ]);
 
       if (context.mounted) {
         Navigator.pop(context); // Dismiss loading dialog

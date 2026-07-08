@@ -70,12 +70,60 @@ class ChatProvider with ChangeNotifier {
         'participants': [senderId, receiverId],
       }, SetOptions(merge: true));
 
+      // Get sender name to show in the notification
+      String senderName = "New Message";
+      try {
+        final senderDoc = await _firestore.collection('users').doc(senderId).get();
+        if (senderDoc.exists) {
+          senderName = senderDoc.data()?['full_name'] ?? 'User';
+        }
+      } catch (e) {
+        debugPrint("Error fetching sender name for notification: $e");
+      }
+
+      // Create notification document for the receiver
+      await _firestore.collection('notifications').add({
+        'user_id': receiverId,
+        'sender_id': senderId,
+        'type': 'chat',
+        'title': senderName,
+        'message': content,
+        'is_read': false,
+        'created_at': FieldValue.serverTimestamp(),
+      });
+
       return true;
     } catch (e) {
       _error = e.toString();
       debugPrint("Error sending message: $e");
       notifyListeners();
       return false;
+    }
+  }
+
+  Future<void> markMessagesAsRead(String currentUserId, String otherUserId) async {
+    final List<String> ids = [currentUserId, otherUserId];
+    ids.sort();
+    final String chatId = ids.join('_');
+
+    try {
+      final unreadDocs = await _firestore
+          .collection('chats')
+          .doc(chatId)
+          .collection('messages')
+          .where('receiver_id', isEqualTo: currentUserId)
+          .where('is_read', isEqualTo: false)
+          .get();
+
+      if (unreadDocs.docs.isNotEmpty) {
+        final batch = _firestore.batch();
+        for (var doc in unreadDocs.docs) {
+          batch.update(doc.reference, {'is_read': true});
+        }
+        await batch.commit();
+      }
+    } catch (e) {
+      debugPrint("Error marking messages as read: $e");
     }
   }
 }

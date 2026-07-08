@@ -7,6 +7,7 @@ class Technician {
   final String experience;
   final String description;
   final String location;
+  final String city;
   final bool isVerified;
   final double rating;
   final double? latitude;
@@ -23,6 +24,7 @@ class Technician {
     required this.experience,
     required this.description,
     required this.location,
+    required this.city,
     required this.isVerified,
     required this.rating,
     required this.createdAt,
@@ -39,6 +41,7 @@ class Technician {
       experience: json['experience'] ?? '',
       description: json['description'] ?? json['bio'] ?? '',
       location: json['location'] ?? '',
+      city: json['city'] ?? json['district'] ?? '',
       isVerified: json['is_verified'] == 1 || json['is_verified'] == true || json['is_verified'] == 'Yes',
       rating: (json['rating'] ?? 0.0).toDouble(),
       createdAt: json['created_at'] != null 
@@ -58,6 +61,7 @@ class Technician {
       'experience': experience,
       'description': description,
       'location': location,
+      'city': city,
       'is_verified': isVerified ? 'Yes' : 'No',
       'rating': rating,
       'created_at': createdAt.toIso8601String(),

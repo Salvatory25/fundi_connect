@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import '../../utils/app_colors.dart';
 import '../../providers/auth_provider.dart';
 import 'register_screen.dart';
@@ -42,17 +43,18 @@ class _LoginScreenState extends State<LoginScreen> {
     final emailController = TextEditingController(text: _emailController.text);
     final formKey = GlobalKey<FormState>();
     bool isResetting = false;
+    final l10n = AppLocalizations.of(context);
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
           return AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.lock_reset, color: AppColors.primaryBlue),
-                SizedBox(width: 8),
-                Text('Reset Password'),
+                const Icon(Icons.lock_reset, color: AppColors.primaryBlue),
+                const SizedBox(width: 8),
+                Text(l10n?.forgotPassword ?? 'Forgot Password?'),
               ],
             ),
             content: Form(
@@ -61,18 +63,18 @@ class _LoginScreenState extends State<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Enter your email address below and we will send you a link to reset your password.',
-                    style: TextStyle(fontSize: 13, color: Colors.grey),
+                  Text(
+                    l10n?.forgotPasswordDesc ?? 'Enter your email address below and we will send you a link to reset your password.',
+                    style: const TextStyle(fontSize: 13, color: Colors.grey),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email Address',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n?.emailAddress ?? 'Email Address',
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (val) {
                       if (val == null || val.trim().isEmpty) {
@@ -90,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
             actions: [
               TextButton(
                 onPressed: isResetting ? null : () => Navigator.pop(context),
-                child: const Text('Cancel'),
+                child: Text(l10n?.cancel ?? 'Cancel'),
               ),
               ElevatedButton(
                 onPressed: isResetting
@@ -145,7 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Send Link'),
+                    : Text(l10n?.sendLink ?? 'Send Link'),
               ),
             ],
           );
@@ -177,6 +179,10 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     if (success && mounted) {
+      if (!authProvider.isEmailVerified) {
+        Navigator.pushReplacementNamed(context, '/verify-email');
+        return;
+      }
       final role = authProvider.userRole;
       
       // Navigate based on role
@@ -214,6 +220,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -237,32 +244,74 @@ class _LoginScreenState extends State<LoginScreen> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Icon(Icons.handyman, size: 50, color: AppColors.primaryBlue),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.asset(
+                        'assets/icons/app_icon.png',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 20),
-                  const Text('FundConnect', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white)),
+                  Text(l10n?.appTitle ?? 'FundConnect', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white)),
                   const SizedBox(height: 8),
                   const Text('Tanzania\'s Best Technician Platform', style: TextStyle(fontSize: 14, color: Colors.white70)),
                   const SizedBox(height: 40),
 
                   Container(
                     padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.96),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.white.withOpacity(0.6), width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.08),
+                          blurRadius: 30,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Welcome Back!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.darkText)),
-                        const SizedBox(height: 8),
-                        const Text('Login to your account', style: TextStyle(fontSize: 14, color: AppColors.grayText)),
+                        Text(
+                          l10n?.welcomeBack ?? 'Welcome Back!',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.darkText,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n?.loginToYourAccount ?? 'Login to your account',
+                          style: const TextStyle(fontSize: 14, color: AppColors.grayText),
+                        ),
                         const SizedBox(height: 24),
 
                         TextField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
                           decoration: InputDecoration(
-                            labelText: 'Email Address',
-                            prefixIcon: const Icon(Icons.email_outlined),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            labelText: l10n?.emailAddress ?? 'Email Address',
+                            labelStyle: const TextStyle(color: AppColors.grayText, fontSize: 14),
+                            prefixIcon: const Icon(Icons.email_outlined, color: AppColors.primaryBlue),
+                            filled: true,
+                            fillColor: const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -271,25 +320,45 @@ class _LoginScreenState extends State<LoginScreen> {
                           controller: _passwordController,
                           obscureText: !_isPasswordVisible,
                           decoration: InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: const Icon(Icons.lock_outline),
+                            labelText: l10n?.password ?? 'Password',
+                            labelStyle: const TextStyle(color: AppColors.grayText, fontSize: 14),
+                            prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primaryBlue),
                             suffixIcon: IconButton(
-                              icon: Icon(_isPasswordVisible ? Icons.visibility_off : Icons.visibility),
+                              icon: Icon(
+                                _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
+                                color: AppColors.grayText,
+                              ),
                               onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                             ),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            filled: true,
+                            fillColor: const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: const BorderSide(color: AppColors.primaryBlue, width: 1.5),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
 
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: _showForgotPasswordDialog,
-                            child: const Text('Forgot Password?'),
+                            child: Text(
+                              l10n?.forgotPassword ?? 'Forgot Password?',
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 16),
 
                         SizedBox(
                           width: double.infinity,
@@ -298,12 +367,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primaryBlue,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                              elevation: 0,
                             ),
                             child: _isLoading
-                                ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
-                                : const Text('Login', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                    ),
+                                  )
+                                : Text(
+                                    l10n?.login ?? 'Login',
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                  ),
                           ),
                         ),
                       ],
@@ -322,7 +402,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                       ),
-                      child: const Text('Register as Technician', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      child: Text(l10n?.registerAsTechnician ?? 'Register as Technician', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                     ),
                   ),
 
@@ -331,10 +411,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text("Need a service? ", style: TextStyle(color: Colors.white70)),
+                      Text(l10n?.needAService ?? "Need a service? ", style: const TextStyle(color: Colors.white70)),
                       TextButton(
                         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen(userType: 'Client'))),
-                        child: const Text('Create Client Account', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                        child: Text(l10n?.createClientAccount ?? 'Create Client Account', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
                       ),
                     ],
                   ),
@@ -345,7 +425,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: BoxDecoration(color: Colors.white.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
                     child: Column(
                       children: [
-                        const Text('Demo Accounts:', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text(l10n?.demoAccounts ?? 'Demo Accounts:', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                         const SizedBox(height: 6),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
